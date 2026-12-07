@@ -1,0 +1,3 @@
+- [x] Initialized Next.js frontend using JavaScript.
+- [x] Configured Tailwind CSS and ESLint.
+- [x] Verified the frontend development server.

@@ -1,0 +1,176 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: MiniBank Serverless Backend
+
+Parameters:
+  JwtSecret:
+    Type: String
+    NoEcho: true
+    Description: Secret key used to sign MiniBank JWT tokens
+
+Globals:
+  Api:
+    Cors:
+      AllowOrigin: "'*'"
+      AllowHeaders: "'Content-Type,Authorization'"
+      AllowMethods: "'GET,POST,PATCH,OPTIONS'"
+  Function:
+    Timeout: 10
+    Runtime: nodejs22.x
+    Architectures:
+      - x86_64
+    LoggingConfig:
+      LogFormat: JSON
+
+Resources:
+  MiniBankTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: MiniBankTable
+      BillingMode: PAY_PER_REQUEST
+
+      AttributeDefinitions:
+        - AttributeName: PK
+          AttributeType: S
+        - AttributeName: SK
+          AttributeType: S
+        - AttributeName: GSI1PK
+          AttributeType: S
+        - AttributeName: GSI1SK
+          AttributeType: S
+        - AttributeName: GSI2PK
+          AttributeType: S
+        - AttributeName: GSI2SK
+          AttributeType: S
+
+      KeySchema:
+        - AttributeName: PK
+          KeyType: HASH
+        - AttributeName: SK
+          KeyType: RANGE
+
+      GlobalSecondaryIndexes:
+        - IndexName: TransactionIndex
+          KeySchema:
+            - AttributeName: GSI1PK
+              KeyType: HASH
+            - AttributeName: GSI1SK
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+
+        - IndexName: MobileTransactionIndex
+          KeySchema:
+            - AttributeName: GSI2PK
+              KeyType: HASH
+            - AttributeName: GSI2SK
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+
+  HelloWorldFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: hello-world/
+      Handler: app.lambdaHandler
+
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref MiniBankTable
+          JWT_SECRET: !Ref JwtSecret
+
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref MiniBankTable
+
+      Events:
+        HelloWorld:
+          Type: Api
+          Properties:
+            Path: /hello
+            Method: get
+
+        RegisterUser:
+          Type: Api
+          Properties:
+            Path: /register
+            Method: post
+
+        LoginUser:
+          Type: Api
+          Properties:
+            Path: /login
+            Method: post
+
+        GetAccount:
+          Type: Api
+          Properties:
+            Path: /account
+            Method: get
+
+        UpdateAccount:
+          Type: Api
+          Properties:
+            Path: /account
+            Method: patch
+
+        CloseAccount:
+          Type: Api
+          Properties:
+            Path: /account/close
+            Method: post
+
+        GetAdmin:
+          Type: Api
+          Properties:
+            Path: /admin
+            Method: get
+
+        FreezeAccount:
+          Type: Api
+          Properties:
+            Path: /admin/freeze
+            Method: post
+
+        UnfreezeAccount:
+          Type: Api
+          Properties:
+            Path: /admin/unfreeze
+            Method: post
+
+        DepositMoney:
+          Type: Api
+          Properties:
+            Path: /deposit
+            Method: post
+
+        WithdrawMoney:
+          Type: Api
+          Properties:
+            Path: /withdraw
+            Method: post
+
+        GetTransactions:
+          Type: Api
+          Properties:
+            Path: /transactions
+            Method: get
+
+        GetAdminTransactions:
+          Type: Api
+          Properties:
+            Path: /admin/transactions
+            Method: get
+
+Outputs:
+  MiniBankTableName:
+    Description: MiniBank DynamoDB table name
+    Value: !Ref MiniBankTable
+
+  MiniBankApi:
+    Description: MiniBank API endpoint
+    Value: !Sub "https://${ServerlessRestApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/Prod/"
+
+  HelloWorldFunctionArn:
+    Description: MiniBank Lambda function ARN
+    Value: !GetAtt HelloWorldFunction.Arn
